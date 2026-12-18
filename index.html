@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#090d20">\n<link rel="manifest" href="./manifest.webmanifest">\n<link rel="apple-touch-icon" href="./icon-192.png">
+<title>NEON DASH 1.1</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#090d20;color:#fff;font-family:system-ui,Arial}
+#wrap{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:10px}
+header{width:min(960px,100%);display:flex;justify-content:space-between;align-items:center;padding:7px 4px 12px}
+h1{font-size:clamp(20px,4vw,30px);letter-spacing:3px;margin:0;color:#66f7ff;text-shadow:0 0 14px #00d9ff}
+#score{font-weight:800;font-size:18px}
+canvas{display:block;width:min(960px,100%);aspect-ratio:16/9;max-height:72vh;border:2px solid #244d78;border-radius:12px;background:#0d1430;box-shadow:0 0 30px #00bfff33;touch-action: manipulation}
+#help{margin-top:12px;text-align:center;color:#b8c9e8;font-size:14px}
+#overlay{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:#050817aa;padding:20px;z-index:5}
+.panel{background:#101a39;border:1px solid #3b82a8;border-radius:18px;padding:25px;text-align:center;width:min(390px,100%);box-shadow:0 0 40px #00d9ff33}
+.panel h2{color:#66f7ff;margin:0 0 8px;font-size:28px}.panel p{color:#c5d4ee;line-height:1.5}
+button{border:0;border-radius:12px;background:linear-gradient(135deg,#00d9ff,#5865ff);color:#061022;font-weight:900;font-size:18px;padding:13px 30px;min-height:48px}
+.hidden{display:none!important}
+</style>
+</head>
+<body>
+<div id="wrap">
+<header><h1>NEON DASH</h1><div id="score">СЧЁТ: 0</div></header>
+<canvas id="game" width="960" height="540"></canvas>
+<div id="help">Пробел / ↑ / W или касание экрана — прыжок · Избегай шипов!</div>
+</div>
+<div id="overlay"><div class="panel"><h2>NEON DASH</h2><p>Прыгай через препятствия, набирай очки и не врезайся в шипы.</p><button id="start" type="button">ИГРАТЬ</button></div></div>
+<script>
+(()=>{
+'use strict';
+const c=document.getElementById('game'),ctx=c.getContext('2d'),scoreEl=document.getElementById('score'),overlay=document.getElementById('overlay');
+const W=960,H=540,ground=430;
+let player={x:145,y:ground-42,w:42,h:42,vy:0,rot:0,onGround:true};
+let obstacles=[],particles=[],score=0,speed=6,frame=0,alive=false,best=0;
+function reset(){
+ player={x:145,y:ground-42,w:42,h:42,vy:0,rot:0,onGround:true};
+ obstacles=[];particles=[];score=0;speed=6;frame=0;alive=true;
+ scoreEl.textContent='СЧЁТ: 0';overlay.classList.add('hidden');
+}
+function jump(){
+ if(!alive){reset();return}
+ if(player.onGround){player.vy=-15.5;player.onGround=false;
+  for(let i=0;i<7;i++)particles.push({x:player.x+20,y:ground,vx:(Math.random()-.5)*5,vy:-Math.random()*4,life:25});
+ }
+}
+function end(){
+ alive=false;best=Math.max(best,Math.floor(score/8));
+ overlay.innerHTML=`<div class="panel"><h2>ИГРА ОКОНЧЕНА</h2><p>Счёт: <b>${Math.floor(score/8)}</b><br>Рекорд: <b>${best}</b></p><button id="again" type="button">ЕЩЁ РАЗ</button></div>`;
+ overlay.classList.remove('hidden');document.getElementById('again').addEventListener('click',reset);
+}
+function update(){
+ if(!alive)return;
+ frame++;player.vy+=.78;player.y+=player.vy;
+ if(player.y>=ground-player.h){player.y=ground-player.h;player.vy=0;player.onGround=true}
+ if(!player.onGround)player.rot+=.12;else player.rot=Math.round(player.rot/(Math.PI/2))*(Math.PI/2);
+ if(frame%Math.max(48,Math.floor(92-speed*3))===0){
+  const count=Math.random()<.22?2:1;
+  for(let i=0;i<count;i++)obstacles.push({x:W+30+i*42,w:38,h:42});
+ }
+ obstacles.forEach(o=>o.x-=speed);obstacles=obstacles.filter(o=>o.x+o.w>0);
+ for(const o of obstacles){
+  if(player.x+player.w-5>o.x+7&&player.x+5<o.x+o.w-7&&player.y+player.h-3>ground-o.h+10&&player.y+5<ground){end();break}
+ }
+ score++;if(frame%420===0)speed=Math.min(10,speed+.35);
+ scoreEl.textContent='СЧЁТ: '+Math.floor(score/8);
+ particles.forEach(p=>{p.x+=p.vx;p.y+=p.vy;p.vy+=.2;p.life--});particles=particles.filter(p=>p.life>0);
+}
+function draw(){
+ ctx.clearRect(0,0,W,H);
+ const grad=ctx.createLinearGradient(0,0,0,H);grad.addColorStop(0,'#111b42');grad.addColorStop(1,'#090d20');ctx.fillStyle=grad;ctx.fillRect(0,0,W,H);
+ ctx.strokeStyle='#1a3960';ctx.lineWidth=1;
+ for(let x=0;x<W;x+=48){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,H);ctx.stroke()}
+ for(let y=20;y<ground;y+=48){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(W,y);ctx.stroke()}
+ for(let i=0;i<35;i++){const x=(i*137+frame*.15)%W,y=35+(i*71)%300;ctx.fillStyle='#75dfff88';ctx.fillRect(x,y,3,3)}
+ ctx.fillStyle='#152b4b';ctx.fillRect(0,ground,W,H-ground);ctx.fillStyle='#45eaff';ctx.fillRect(0,ground,W,5);
+ ctx.save();ctx.translate(player.x+player.w/2,player.y+player.h/2);ctx.rotate(player.rot);ctx.shadowColor='#00eaff';ctx.shadowBlur=20;ctx.fillStyle='#4df4ff';ctx.fillRect(-21,-21,42,42);ctx.fillStyle='#14244a';ctx.fillRect(-11,-10,8,8);ctx.fillRect(5,-10,8,8);ctx.fillStyle='#fff';ctx.fillRect(-7,8,14,4);ctx.restore();
+ for(const o of obstacles){ctx.save();ctx.shadowColor='#ff3d91';ctx.shadowBlur=18;ctx.fillStyle='#ff477e';ctx.beginPath();ctx.moveTo(o.x,ground);ctx.lineTo(o.x+o.w/2,ground-o.h);ctx.lineTo(o.x+o.w,ground);ctx.closePath();ctx.fill();ctx.restore()}
+ particles.forEach(p=>{ctx.globalAlpha=p.life/25;ctx.fillStyle='#68f7ff';ctx.fillRect(p.x,p.y,5,5)});ctx.globalAlpha=1;
+}
+document.getElementById('start').addEventListener('click',reset);
+c.addEventListener('pointerdown',e=>{e.preventDefault();jump()});
+window.addEventListener('keydown',e=>{if(['Space','ArrowUp','KeyW'].includes(e.code)){e.preventDefault();jump()}});
+function loop(){try{update();draw()}catch(err){console.error('Neon Dash:',err)}requestAnimationFrame(loop)}
+requestAnimationFrame(loop);
+})();
+</script>
+<script>
+if ("serviceWorker" in navigator) {
+  window.addEventListener("load", () => navigator.serviceWorker.register("./sw.js").catch(err => console.warn("PWA offline setup:", err)));
+}
+</script>
+</body>
+</html>
